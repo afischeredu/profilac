@@ -157,6 +157,170 @@ main { position: relative; z-index: 1; }
 }
 </style>
 
+<script>window.PAC_I18N_BASE = "i18n/";</script>
+<style>
+/* Sprachwahl oben rechts */
+.lang-pick { position: fixed; z-index: 36; top: calc(env(safe-area-inset-top, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); font: 600 0.95rem/1 "Rubik", system-ui, sans-serif; }
+.lang-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer; border-radius: 999px; padding: 8px 12px 8px 8px; background: rgba(255,255,255,.96); color: #14162b; box-shadow: 0 10px 26px -12px rgba(20,22,43,.55), inset 0 0 0 1.5px rgba(20,22,43,.12); font: inherit; }
+.lang-btn svg, .lang-menu svg { width: 30px; height: 20px; border-radius: 4px; flex: none; box-shadow: 0 0 0 1px rgba(20,22,43,.18); display: block; }
+.lang-btn b { font: 800 0.85rem/1 "Space Mono", ui-monospace, monospace; letter-spacing: .04em; }
+.lang-btn::after { content: "▾"; font-size: 0.8rem; opacity: .7; }
+.lang-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; background: #ffffff; color: #14162b; border-radius: 16px; padding: 6px; box-shadow: 0 24px 50px -18px rgba(20,22,43,.55); display: flex; flex-direction: column; gap: 2px; }
+.lang-menu[hidden] { display: none; }
+.lang-menu button { display: flex; align-items: center; gap: 12px; border: 0; background: transparent; color: inherit; cursor: pointer; text-align: left; border-radius: 10px; padding: 10px 12px; font: 600 1rem/1.1 "Rubik", system-ui, sans-serif; }
+.lang-menu button:hover, .lang-menu button:focus-visible { background: #f2ece2; }
+.lang-menu button[aria-checked="true"] { background: #fde3f0; color: #b0005f; }
+.lang-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; font-weight: 800; }
+.lang-note { font: 500 0.72rem/1.3 "Rubik", system-ui, sans-serif; color: #55586e; padding: 6px 12px 4px; }
+@media (max-width: 640px) { .lang-btn { padding: 7px 10px 7px 7px; } .lang-btn b { display: none; } .lang-btn svg { width: 28px; height: 19px; } }
+@media print { .lang-pick { display: none; } }
+</style>
+<script>
+/* Übersetzung der ganzen Seite: Deutsch ist die Quelle, Englisch/Ukrainisch/Spanisch kommen aus Wörterbüchern (i18n/xx.json).
+   Jeder Textknoten und jedes Beschriftungs-Attribut wird nachgeschlagen, auch Inhalte, die später per Skript entstehen. */
+(() => {
+  const LANGS = [["de", "Deutsch"], ["en", "English"], ["uk", "Українська"], ["es", "Español"]];
+  const FLAG = {
+    de: '<svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#D00"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg>',
+    en: '<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fgb"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="fgb2"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#fgb)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#fgb2)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+    uk: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height="1" fill="#0057B7"/><rect y="1" width="3" height="1" fill="#FFD700"/></svg>',
+    es: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height="2" fill="#AA151B"/><rect y="0.5" width="3" height="1" fill="#F1BF00"/></svg>'
+  };
+  const HTML_LANG = { de: "de", en: "en", uk: "uk", es: "es" };
+  const UI = { de: ["Sprache", "Übersetzt aus dem Deutschen"], en: ["Language", "Translated from German"], uk: ["Мова", "Переклад з німецької"], es: ["Idioma", "Traducido del alemán"] };
+  const ATTRS = ["aria-label", "placeholder", "title", "alt"];
+  const base = window.PAC_I18N_BASE || "i18n/";
+  const valid = (l) => LANGS.some((x) => x[0] === l);
+  const fromHash = () => { const m = location.hash.match(/~([a-z]{2})\b/); return m && valid(m[1]) ? m[1] : null; };
+  let lang = fromHash() || (() => { try { const l = localStorage.getItem("pac-lang"); return valid(l) ? l : "de"; } catch (e) { return "de"; } })();
+  let dict = null, ndict = null, pats = null;
+  const cache = {};
+  const orig = new WeakMap(), written = new WeakMap(), aorig = new WeakMap(), borig = new WeakMap(), bwritten = new WeakMap();
+  const BLOCK = /^(P|LI|H1|H2|H3|H4|H5|DD|DT|SUMMARY|LABEL|BUTTON|A|TD|TH|SPAN|SMALL|B|DIV|FIGCAPTION|EM|STRONG|I)$/;
+  const INLINE = /^(B|STRONG|EM|I|SPAN|A|BR|SMALL|WBR|ABBR|TIME|SUP|SUB|MARK|CODE|U)$/;
+  // true, wenn das Element Text direkt UND formatierte Inline-Teile enthält (z. B. "Es gibt <b>keine Noten</b>.")
+  const mixed = (el) => { let txt = false, inl = false; for (const c of el.childNodes) { if (c.nodeType === 3 && /\S/.test(c.nodeValue)) txt = true; else if (c.nodeType === 1) { if (!INLINE.test(c.nodeName)) return false; if (c.nodeName !== "BR" && c.nodeName !== "WBR") inl = true; } } return txt && inl; };
+  const lookupBlock = (k) => { if (!dict) return null; let v = dict["§" + k]; if (v == null) { const nums = k.match(/\d+/g); const t = nums && ndict["§" + k.replace(/\d+/g, "#")]; if (t != null) { let i = 0; v = t.replace(/#/g, () => (nums[i++] ?? "")); } } return v ?? null; };
+  function doBlock(el) {
+    if (!BLOCK.test(el.nodeName) || skip(el)) return false;
+    let rec = borig.get(el);
+    const cur = el.innerHTML;
+    if (!rec || (bwritten.has(el) && cur !== bwritten.get(el))) {
+      if (!mixed(el)) return false;
+      rec = { html: cur, key: key(el.textContent) }; borig.set(el, rec); bwritten.delete(el);
+    }
+    const t = lang === "de" ? null : lookupBlock(rec.key);
+    if (t == null) {
+      // keine Ganzübersetzung: falls gerade eine andere Sprache als Ganzes drinsteht, erst das Original herstellen
+      if (bwritten.has(el)) { el.innerHTML = rec.html; bwritten.delete(el); }
+      return false;
+    }
+    if (cur !== t) el.innerHTML = t;
+    bwritten.set(el, el.innerHTML);
+    return true;
+  }
+  const key = (s) => s.replace(/\s+/g, " ").trim();
+  const tr = (text) => {
+    if (!dict) return null;
+    const k = key(text); if (!k) return null;
+    let v = dict[k];
+    if (v == null) { const nums = k.match(/\d+/g); if (nums) { const t = ndict[k.replace(/\d+/g, "#")]; if (t != null) { let i = 0; v = t.replace(/#/g, () => (nums[i++] ?? "")); } } }
+    if (v == null && pats) { for (const [re, out] of pats) { const m = k.match(re); if (m) { v = out.replace(/\{(\d)\}/g, (_, i) => { const c = m[+i]; return dict[c] ?? c; }); break; } } }
+    if (v == null) return null;
+    return text.match(/^\s*/)[0] + v + text.match(/\s*$/)[0];
+  };
+  const skip = (el) => !el || el.nodeName === "SCRIPT" || el.nodeName === "STYLE" || el.nodeName === "TEXTAREA" || (el.closest && el.closest("[data-noi18n], .lang-pick"));
+  function doText(n) {
+    const v = n.nodeValue; if (!v || !/\S/.test(v) || skip(n.parentNode)) return;
+    let o = orig.get(n);
+    if (o === undefined || v !== written.get(n)) { o = v; orig.set(n, o); }
+    const out = lang === "de" ? o : (tr(o) ?? o);
+    if (v !== out) n.nodeValue = out;
+    written.set(n, out);
+  }
+  function doAttr(el, a) {
+    if (skip(el) && !el.closest?.(".lang-pick")) return;
+    if (el.closest && el.closest(".lang-pick")) return;
+    const v = el.getAttribute(a); if (v == null || !/[A-Za-zÄÖÜäöüß]/.test(v)) return;
+    let m = aorig.get(el); if (!m) { m = {}; aorig.set(el, m); }
+    if (m[a] === undefined || v !== m["~" + a]) m[a] = v;
+    const out = lang === "de" ? m[a] : (tr(m[a]) ?? m[a]);
+    if (v !== out) el.setAttribute(a, out);
+    m["~" + a] = out;
+  }
+  function walk(node) {
+    if (node.nodeType === 3) { doText(node); return; }
+    if (node.nodeType !== 1 || skip(node)) return;
+    for (const a of ATTRS) if (node.hasAttribute(a)) doAttr(node, a);
+    if (doBlock(node)) { node.querySelectorAll("*").forEach((el) => ATTRS.forEach((a) => { if (el.hasAttribute(a)) doAttr(el, a); })); return; }
+    for (let c = node.firstChild; c; c = c.nextSibling) walk(c);
+  }
+  let titleOrig = null;
+  function applyAll() {
+    document.documentElement.lang = HTML_LANG[lang];
+    if (titleOrig === null) titleOrig = document.title;
+    document.title = lang === "de" ? titleOrig : (tr(titleOrig) ?? titleOrig);
+    walk(document.body);
+    drawPicker();
+    document.dispatchEvent(new CustomEvent("langchange", { detail: lang }));
+  }
+  async function load(l) {
+    if (l === "de") return null;
+    if (cache[l]) return cache[l];
+    const r = await fetch(base + l + ".json"); if (!r.ok) throw new Error("dict");
+    const d = await r.json(), nd = {};
+    const ps = [];
+    for (const [k, v] of Object.entries(d)) {
+      if (/\{\d\}/.test(k)) { ps.push([new RegExp("^" + k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\\?\{(\d)\\?\}/g, "(.+?)") + "$"), v]); continue; }
+      if (/\d/.test(k)) nd[k.replace(/\d+/g, "#")] = v.replace(/\d+/g, "#");
+      else if (k.includes("#")) nd[k] = v;
+    }
+    return (cache[l] = { d, nd, ps });
+  }
+  async function set(l, user) {
+    if (!valid(l)) return;
+    try { const c = await load(l); dict = c ? c.d : null; ndict = c ? c.nd : null; pats = c ? c.ps : null; lang = l; }
+    catch (e) { dict = ndict = pats = null; lang = "de"; }
+    if (user) { try { localStorage.setItem("pac-lang", lang); } catch (e) {} }
+    applyAll();
+  }
+  // Auswahl oben rechts
+  const box = document.createElement("div"); box.className = "lang-pick";
+  function drawPicker() {
+    const cur = LANGS.find((x) => x[0] === lang);
+    box.innerHTML = `<button type="button" class="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="${UI[lang][0]}: ${cur[1]}">${FLAG[lang]}<b>${lang.toUpperCase()}</b></button>
+      <div class="lang-menu" role="menu" hidden>${LANGS.map(([c, n]) => `<button type="button" role="menuitemradio" aria-checked="${c === lang}" data-l="${c}" lang="${c}">${FLAG[c]}<span>${n}</span></button>`).join("")}${lang !== "de" ? `<p class="lang-note">${UI[lang][1]}</p>` : ""}</div>`;
+  }
+  box.addEventListener("click", (e) => {
+    const btn = e.target.closest(".lang-btn"), menu = box.querySelector(".lang-menu");
+    if (btn) { const open = menu.hidden; menu.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) menu.querySelector('[aria-checked="true"]')?.focus(); return; }
+    const it = e.target.closest("[data-l]"); if (it) { menu.hidden = true; set(it.dataset.l, true); box.querySelector(".lang-btn")?.focus(); }
+  });
+  document.addEventListener("click", (e) => { if (!box.contains(e.target)) { const m = box.querySelector(".lang-menu"); if (m && !m.hidden) { m.hidden = true; box.querySelector(".lang-btn").setAttribute("aria-expanded", "false"); } } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const m = box.querySelector(".lang-menu"); if (m && !m.hidden) { m.hidden = true; box.querySelector(".lang-btn").focus(); } } });
+  // neue oder geänderte Inhalte sofort mit übersetzen
+  const mo = new MutationObserver((recs) => {
+    if (lang === "de") return;
+    for (const r of recs) {
+      const t = r.target;
+      if (r.type === "attributes") { doAttr(t, r.attributeName); continue; }
+      // Änderungen in einem als Ganzes übersetzten Block: Block neu bewerten
+      const host = (t.nodeType === 1 ? t : t.parentElement);
+      const blk = host && host.closest && [...(function* () { let e = host; while (e && e !== document.body) { yield e; e = e.parentElement; } })()].find((e) => bwritten.has(e));
+      if (blk) { if (blk.innerHTML !== bwritten.get(blk)) walk(blk); continue; }
+      if (r.type === "characterData") doText(t);
+      else { if (t.nodeType === 1 && doBlock(t)) continue; r.addedNodes.forEach((n) => walk(n)); }
+    }
+  });
+  window.PAC_I18N = { get lang() { return lang; }, set: (l) => set(l, true), t: (s) => (lang === "de" ? s : (tr(s) ?? s)) };
+  const start = () => {
+    document.body.appendChild(box); drawPicker();
+    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    if (lang !== "de") set(lang, false); else document.documentElement.lang = "de";
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+</script>
 <div class="stage" id="stage" aria-hidden="true">
   <video id="fallback" muted loop playsinline preload="none" poster="poster.jpg">
     <source src="loop-hd.webm" type="video/webm" media="(min-width: 900px)">
@@ -235,8 +399,6 @@ main { position: relative; z-index: 1; }
         </div>
         <div class="ctas ctas-more" role="group" aria-label="Weitere Sprachen">
           <a class="cta x" href="info/#einfach">Einfache Sprache</a>
-          <a class="cta x" href="info/#english" lang="en">English</a>
-          <a class="cta x" href="info/#ukrainska" lang="uk">Українська</a>
         </div>
       </div>
     </div>
@@ -520,5 +682,13 @@ initGL(); resize(); requestAnimationFrame(draw); story();
   b.title = on ? "Videos sind aus, damit weniger Daten geladen werden. Tippen, um sie zu laden." : "Videos ausschalten, um mobile Daten zu sparen";
   b.addEventListener("click", () => { try { localStorage.setItem("pac-lite", on ? "0" : "1"); } catch (e) {} location.reload(); });
   document.body.appendChild(b);
+})();
+</script>
+<script>
+/* Sprache an die Infoseite weitergeben */
+(() => {
+  const links = [...document.querySelectorAll('a.cta[href*="#"]')]; links.forEach((a) => { a.dataset.base = a.getAttribute("href"); });
+  const upd = () => { const l = window.PAC_I18N ? window.PAC_I18N.lang : "de"; links.forEach((a) => { a.setAttribute("href", a.dataset.base + (l === "de" ? "" : "~" + l)); }); };
+  document.addEventListener("langchange", upd); upd();
 })();
 </script>

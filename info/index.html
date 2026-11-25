@@ -704,6 +704,170 @@ body[data-role="l"] main > section { order: var(--l, 50); }
 .callout { background: var(--magenta-soft); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
 </style>
 
+<script>window.PAC_I18N_BASE = location.pathname.includes("/info/") ? "../i18n/" : "i18n/";</script>
+<style>
+/* Sprachwahl oben rechts */
+.lang-pick { position: fixed; z-index: 36; top: calc(env(safe-area-inset-top, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); font: 600 0.95rem/1 "Rubik", system-ui, sans-serif; }
+.lang-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer; border-radius: 999px; padding: 8px 12px 8px 8px; background: rgba(255,255,255,.96); color: #14162b; box-shadow: 0 10px 26px -12px rgba(20,22,43,.55), inset 0 0 0 1.5px rgba(20,22,43,.12); font: inherit; }
+.lang-btn svg, .lang-menu svg { width: 30px; height: 20px; border-radius: 4px; flex: none; box-shadow: 0 0 0 1px rgba(20,22,43,.18); display: block; }
+.lang-btn b { font: 800 0.85rem/1 "Space Mono", ui-monospace, monospace; letter-spacing: .04em; }
+.lang-btn::after { content: "▾"; font-size: 0.8rem; opacity: .7; }
+.lang-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; background: #ffffff; color: #14162b; border-radius: 16px; padding: 6px; box-shadow: 0 24px 50px -18px rgba(20,22,43,.55); display: flex; flex-direction: column; gap: 2px; }
+.lang-menu[hidden] { display: none; }
+.lang-menu button { display: flex; align-items: center; gap: 12px; border: 0; background: transparent; color: inherit; cursor: pointer; text-align: left; border-radius: 10px; padding: 10px 12px; font: 600 1rem/1.1 "Rubik", system-ui, sans-serif; }
+.lang-menu button:hover, .lang-menu button:focus-visible { background: #f2ece2; }
+.lang-menu button[aria-checked="true"] { background: #fde3f0; color: #b0005f; }
+.lang-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; font-weight: 800; }
+.lang-note { font: 500 0.72rem/1.3 "Rubik", system-ui, sans-serif; color: #55586e; padding: 6px 12px 4px; }
+@media (max-width: 640px) { .lang-btn { padding: 7px 10px 7px 7px; } .lang-btn b { display: none; } .lang-btn svg { width: 28px; height: 19px; } }
+@media print { .lang-pick { display: none; } }
+</style>
+<script>
+/* Übersetzung der ganzen Seite: Deutsch ist die Quelle, Englisch/Ukrainisch/Spanisch kommen aus Wörterbüchern (i18n/xx.json).
+   Jeder Textknoten und jedes Beschriftungs-Attribut wird nachgeschlagen, auch Inhalte, die später per Skript entstehen. */
+(() => {
+  const LANGS = [["de", "Deutsch"], ["en", "English"], ["uk", "Українська"], ["es", "Español"]];
+  const FLAG = {
+    de: '<svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#D00"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg>',
+    en: '<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fgb"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="fgb2"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#fgb)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#fgb2)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+    uk: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height="1" fill="#0057B7"/><rect y="1" width="3" height="1" fill="#FFD700"/></svg>',
+    es: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height="2" fill="#AA151B"/><rect y="0.5" width="3" height="1" fill="#F1BF00"/></svg>'
+  };
+  const HTML_LANG = { de: "de", en: "en", uk: "uk", es: "es" };
+  const UI = { de: ["Sprache", "Übersetzt aus dem Deutschen"], en: ["Language", "Translated from German"], uk: ["Мова", "Переклад з німецької"], es: ["Idioma", "Traducido del alemán"] };
+  const ATTRS = ["aria-label", "placeholder", "title", "alt"];
+  const base = window.PAC_I18N_BASE || "i18n/";
+  const valid = (l) => LANGS.some((x) => x[0] === l);
+  const fromHash = () => { const m = location.hash.match(/~([a-z]{2})\b/); return m && valid(m[1]) ? m[1] : null; };
+  let lang = fromHash() || (() => { try { const l = localStorage.getItem("pac-lang"); return valid(l) ? l : "de"; } catch (e) { return "de"; } })();
+  let dict = null, ndict = null, pats = null;
+  const cache = {};
+  const orig = new WeakMap(), written = new WeakMap(), aorig = new WeakMap(), borig = new WeakMap(), bwritten = new WeakMap();
+  const BLOCK = /^(P|LI|H1|H2|H3|H4|H5|DD|DT|SUMMARY|LABEL|BUTTON|A|TD|TH|SPAN|SMALL|B|DIV|FIGCAPTION|EM|STRONG|I)$/;
+  const INLINE = /^(B|STRONG|EM|I|SPAN|A|BR|SMALL|WBR|ABBR|TIME|SUP|SUB|MARK|CODE|U)$/;
+  // true, wenn das Element Text direkt UND formatierte Inline-Teile enthält (z. B. "Es gibt <b>keine Noten</b>.")
+  const mixed = (el) => { let txt = false, inl = false; for (const c of el.childNodes) { if (c.nodeType === 3 && /\S/.test(c.nodeValue)) txt = true; else if (c.nodeType === 1) { if (!INLINE.test(c.nodeName)) return false; if (c.nodeName !== "BR" && c.nodeName !== "WBR") inl = true; } } return txt && inl; };
+  const lookupBlock = (k) => { if (!dict) return null; let v = dict["§" + k]; if (v == null) { const nums = k.match(/\d+/g); const t = nums && ndict["§" + k.replace(/\d+/g, "#")]; if (t != null) { let i = 0; v = t.replace(/#/g, () => (nums[i++] ?? "")); } } return v ?? null; };
+  function doBlock(el) {
+    if (!BLOCK.test(el.nodeName) || skip(el)) return false;
+    let rec = borig.get(el);
+    const cur = el.innerHTML;
+    if (!rec || (bwritten.has(el) && cur !== bwritten.get(el))) {
+      if (!mixed(el)) return false;
+      rec = { html: cur, key: key(el.textContent) }; borig.set(el, rec); bwritten.delete(el);
+    }
+    const t = lang === "de" ? null : lookupBlock(rec.key);
+    if (t == null) {
+      // keine Ganzübersetzung: falls gerade eine andere Sprache als Ganzes drinsteht, erst das Original herstellen
+      if (bwritten.has(el)) { el.innerHTML = rec.html; bwritten.delete(el); }
+      return false;
+    }
+    if (cur !== t) el.innerHTML = t;
+    bwritten.set(el, el.innerHTML);
+    return true;
+  }
+  const key = (s) => s.replace(/\s+/g, " ").trim();
+  const tr = (text) => {
+    if (!dict) return null;
+    const k = key(text); if (!k) return null;
+    let v = dict[k];
+    if (v == null) { const nums = k.match(/\d+/g); if (nums) { const t = ndict[k.replace(/\d+/g, "#")]; if (t != null) { let i = 0; v = t.replace(/#/g, () => (nums[i++] ?? "")); } } }
+    if (v == null && pats) { for (const [re, out] of pats) { const m = k.match(re); if (m) { v = out.replace(/\{(\d)\}/g, (_, i) => { const c = m[+i]; return dict[c] ?? c; }); break; } } }
+    if (v == null) return null;
+    return text.match(/^\s*/)[0] + v + text.match(/\s*$/)[0];
+  };
+  const skip = (el) => !el || el.nodeName === "SCRIPT" || el.nodeName === "STYLE" || el.nodeName === "TEXTAREA" || (el.closest && el.closest("[data-noi18n], .lang-pick"));
+  function doText(n) {
+    const v = n.nodeValue; if (!v || !/\S/.test(v) || skip(n.parentNode)) return;
+    let o = orig.get(n);
+    if (o === undefined || v !== written.get(n)) { o = v; orig.set(n, o); }
+    const out = lang === "de" ? o : (tr(o) ?? o);
+    if (v !== out) n.nodeValue = out;
+    written.set(n, out);
+  }
+  function doAttr(el, a) {
+    if (skip(el) && !el.closest?.(".lang-pick")) return;
+    if (el.closest && el.closest(".lang-pick")) return;
+    const v = el.getAttribute(a); if (v == null || !/[A-Za-zÄÖÜäöüß]/.test(v)) return;
+    let m = aorig.get(el); if (!m) { m = {}; aorig.set(el, m); }
+    if (m[a] === undefined || v !== m["~" + a]) m[a] = v;
+    const out = lang === "de" ? m[a] : (tr(m[a]) ?? m[a]);
+    if (v !== out) el.setAttribute(a, out);
+    m["~" + a] = out;
+  }
+  function walk(node) {
+    if (node.nodeType === 3) { doText(node); return; }
+    if (node.nodeType !== 1 || skip(node)) return;
+    for (const a of ATTRS) if (node.hasAttribute(a)) doAttr(node, a);
+    if (doBlock(node)) { node.querySelectorAll("*").forEach((el) => ATTRS.forEach((a) => { if (el.hasAttribute(a)) doAttr(el, a); })); return; }
+    for (let c = node.firstChild; c; c = c.nextSibling) walk(c);
+  }
+  let titleOrig = null;
+  function applyAll() {
+    document.documentElement.lang = HTML_LANG[lang];
+    if (titleOrig === null) titleOrig = document.title;
+    document.title = lang === "de" ? titleOrig : (tr(titleOrig) ?? titleOrig);
+    walk(document.body);
+    drawPicker();
+    document.dispatchEvent(new CustomEvent("langchange", { detail: lang }));
+  }
+  async function load(l) {
+    if (l === "de") return null;
+    if (cache[l]) return cache[l];
+    const r = await fetch(base + l + ".json"); if (!r.ok) throw new Error("dict");
+    const d = await r.json(), nd = {};
+    const ps = [];
+    for (const [k, v] of Object.entries(d)) {
+      if (/\{\d\}/.test(k)) { ps.push([new RegExp("^" + k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\\?\{(\d)\\?\}/g, "(.+?)") + "$"), v]); continue; }
+      if (/\d/.test(k)) nd[k.replace(/\d+/g, "#")] = v.replace(/\d+/g, "#");
+      else if (k.includes("#")) nd[k] = v;
+    }
+    return (cache[l] = { d, nd, ps });
+  }
+  async function set(l, user) {
+    if (!valid(l)) return;
+    try { const c = await load(l); dict = c ? c.d : null; ndict = c ? c.nd : null; pats = c ? c.ps : null; lang = l; }
+    catch (e) { dict = ndict = pats = null; lang = "de"; }
+    if (user) { try { localStorage.setItem("pac-lang", lang); } catch (e) {} }
+    applyAll();
+  }
+  // Auswahl oben rechts
+  const box = document.createElement("div"); box.className = "lang-pick";
+  function drawPicker() {
+    const cur = LANGS.find((x) => x[0] === lang);
+    box.innerHTML = `<button type="button" class="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="${UI[lang][0]}: ${cur[1]}">${FLAG[lang]}<b>${lang.toUpperCase()}</b></button>
+      <div class="lang-menu" role="menu" hidden>${LANGS.map(([c, n]) => `<button type="button" role="menuitemradio" aria-checked="${c === lang}" data-l="${c}" lang="${c}">${FLAG[c]}<span>${n}</span></button>`).join("")}${lang !== "de" ? `<p class="lang-note">${UI[lang][1]}</p>` : ""}</div>`;
+  }
+  box.addEventListener("click", (e) => {
+    const btn = e.target.closest(".lang-btn"), menu = box.querySelector(".lang-menu");
+    if (btn) { const open = menu.hidden; menu.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) menu.querySelector('[aria-checked="true"]')?.focus(); return; }
+    const it = e.target.closest("[data-l]"); if (it) { menu.hidden = true; set(it.dataset.l, true); box.querySelector(".lang-btn")?.focus(); }
+  });
+  document.addEventListener("click", (e) => { if (!box.contains(e.target)) { const m = box.querySelector(".lang-menu"); if (m && !m.hidden) { m.hidden = true; box.querySelector(".lang-btn").setAttribute("aria-expanded", "false"); } } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const m = box.querySelector(".lang-menu"); if (m && !m.hidden) { m.hidden = true; box.querySelector(".lang-btn").focus(); } } });
+  // neue oder geänderte Inhalte sofort mit übersetzen
+  const mo = new MutationObserver((recs) => {
+    if (lang === "de") return;
+    for (const r of recs) {
+      const t = r.target;
+      if (r.type === "attributes") { doAttr(t, r.attributeName); continue; }
+      // Änderungen in einem als Ganzes übersetzten Block: Block neu bewerten
+      const host = (t.nodeType === 1 ? t : t.parentElement);
+      const blk = host && host.closest && [...(function* () { let e = host; while (e && e !== document.body) { yield e; e = e.parentElement; } })()].find((e) => bwritten.has(e));
+      if (blk) { if (blk.innerHTML !== bwritten.get(blk)) walk(blk); continue; }
+      if (r.type === "characterData") doText(t);
+      else { if (t.nodeType === 1 && doBlock(t)) continue; r.addedNodes.forEach((n) => walk(n)); }
+    }
+  });
+  window.PAC_I18N = { get lang() { return lang; }, set: (l) => set(l, true), t: (s) => (lang === "de" ? s : (tr(s) ?? s)) };
+  const start = () => {
+    document.body.appendChild(box); drawPicker();
+    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    if (lang !== "de") set(lang, false); else document.documentElement.lang = "de";
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+</script>
 <div class="bgimg" aria-hidden="true"></div>
 <script>window.PAC_LITE = (() => { try { const v = localStorage.getItem("pac-lite"); if (v === "1") return true; if (v === "0") return false; } catch (e) {} const c = navigator.connection; return !!(c && (c.saveData || /2g|3g/.test(c.effectiveType || ""))); })();</script>
 <div class="vstage" id="vstage" aria-hidden="true"><div class="cam"><video muted loop playsinline preload="none" poster="media/start.jpg"></video></div><div class="shade"></div><div class="veil"></div><div class="bgw" id="bgw"><video muted loop playsinline preload="none" poster="media/raum.jpg"></video><div class="bgveil"></div></div></div>
@@ -735,8 +899,6 @@ body[data-role="l"] main > section { order: var(--l, 50); }
   </div>
   <div class="more-roles" role="group" aria-label="Weitere Sprachen">
     <a class="mrole" href="#einfach" data-pick="x"><b>Einfache Sprache</b><span>Alles einfach erklärt</span></a>
-    <a class="mrole" href="#english" data-pick="en" lang="en"><b>English</b><span>Information in English</span></a>
-    <a class="mrole" href="#ukrainska" data-pick="uk" lang="uk"><b>Українська</b><span>Інформація українською</span></a>
   </div>
   <p class="note">Keine offizielle Seite des Landes. Zusammengestellt aus Unterlagen zu Profil AC, Stand 28.10.2026.</p>
 </div>
@@ -772,16 +934,6 @@ body[data-role="l"] main > section { order: var(--l, 50); }
     <a href="#x-fragen" data-r="x">Fragen</a>
     <a href="#spiele" data-r="x">Spiele</a>
     <a class="cta" href="#quiz" data-r="x en uk">Quiz</a>
-    <a href="#en-steps" data-r="en" lang="en">How it works</a>
-    <a href="#en-skills" data-r="en" lang="en">Skills</a>
-    <a href="#en-new" data-r="en" lang="en">Next Level</a>
-    <a href="#en-words" data-r="en" lang="en">German words</a>
-    <a href="#en-faq" data-r="en" lang="en">FAQ</a>
-    <a href="#uk-steps" data-r="uk" lang="uk">Як це працює</a>
-    <a href="#uk-skills" data-r="uk" lang="uk">Навички</a>
-    <a href="#uk-new" data-r="uk" lang="uk">Next Level</a>
-    <a href="#uk-words" data-r="uk" lang="uk">Словник</a>
-    <a href="#uk-faq" data-r="uk" lang="uk">Запитання</a>
     <button class="switch" id="switch" type="button">Rolle wechseln</button>
   </div>
   <div class="readbar" id="readbar" hidden><div class="rb-segs" id="rb-segs"></div><span class="rb-count" id="rb-count"></span></div>
@@ -1207,12 +1359,12 @@ body[data-role="l"] main > section { order: var(--l, 50); }
     </div>
     <div class="ws">
       <div class="ws-board card">
-        <div class="ws-grid" id="ws-grid" data-noread role="grid" aria-label="Buchstabengitter"></div>
+        <div class="ws-grid" id="ws-grid" data-noread data-noi18n role="grid" aria-label="Buchstabengitter"></div>
         <p class="ws-msg" id="ws-msg" aria-live="polite"></p>
       </div>
       <div class="ws-side card">
         <div class="ws-count"><b id="ws-found">0</b> / <span id="ws-total">10</span> <span>gefunden</span></div>
-        <ul class="ws-words" id="ws-words"></ul>
+        <ul class="ws-words" id="ws-words" data-noi18n></ul>
         <div class="row">
           <button class="btn" id="ws-new" type="button">Neues Rätsel</button>
           <button class="btn alt" id="ws-hint" type="button">Tipp</button>
@@ -1449,185 +1601,17 @@ body[data-role="l"] main > section { order: var(--l, 50); }
     <div class="callout"><b>Liebe Eltern,</b><p>Ihr Kind macht bei Profil AC mit. Es gibt keine Noten. Sprechen Sie mit Ihrem Kind darüber. Bei Fragen hilft Ihnen die Schule.</p></div>
   </section>
 
-  <!-- ===================== ENGLISH ===================== -->
-  <section class="cine" id="en-start" data-r="en" lang="en">
-    <div class="hero-solo">
-      <span class="kicker">English</span>
-      <h1>Profil AC <span class="c">in English</span></h1>
-      <p class="lead">Profil AC is a skills assessment used at secondary schools in Rhineland-Palatinate. Students complete practical tasks and computer tests while trained teachers observe.</p>
-      <p>There are <b>no grades</b> and nobody can fail. The result is a profile of strengths and interests. It is the starting point for career guidance at school, called <i>Berufliche Orientierung</i>.</p>
-      <div class="row"><a class="btn" href="#en-steps">How it works</a><a class="btn alt" href="#en-words">German words</a></div>
-      <p class="stand">As of <time datetime="2026-10-28">28.10.2026</time></p>
-    </div>
-  </section>
 
-  <section id="en-steps" data-r="en" lang="en">
-    <div class="sec-head">
-      <span class="kicker">Step by step</span>
-      <h2>How it <span class="c">works</span></h2>
-    </div>
-    <ol class="easy-steps">
-      <li><span><b>Preparation.</b> The school plans everything and informs students and parents.</span></li>
-      <li><span><b>Practical tasks.</b> There are different individual and group tasks. One example of a group task is building a marble run; another example is planning a school trip. Each task takes about 45 minutes. Teachers observe.</span></li>
-      <li><span><b>Computer tests.</b> Thinking skills, IT skills, job-related abilities and a questionnaire about interests.</span></li>
-      <li><span><b>Self-assessment.</b> Students rate their own skills.</span></li>
-      <li><span><b>Skills profile.</b> The student's self-assessment and the teachers' observations are shown side by side.</span></li>
-      <li><span><b>Feedback talk.</b> Student and teacher discuss the results and agree on next steps, for example an internship.</span></li>
-    </ol>
-  </section>
 
-  <section id="en-skills" data-r="en" lang="en">
-    <div class="sec-head">
-      <span class="kicker">What is assessed</span>
-      <h2>Skills, <span class="c">not school subjects</span></h2>
-    </div>
-    <div class="easy-grid">
-      <div class="card"><h3>Social skills</h3><p>Communication, handling criticism and conflict, teamwork.</p></div>
-      <div class="card"><h3>Methods</h3><p>Planning, problem solving, presenting.</p></div>
-      <div class="card"><h3>Personal skills</h3><p>Perseverance, independence, accuracy, responsibility.</p></div>
-      <div class="card"><h3>Thinking skills</h3><p>Concentration, spatial thinking, memory, logical reasoning.</p></div>
-      <div class="card"><h3>Interests</h3><p>Job-related abilities and interests in 16 occupational groups.</p></div>
-    </div>
-  </section>
 
-  <section id="en-new" data-r="en" lang="en">
-    <div class="sec-head">
-      <span class="kicker">New since 2026/2027</span>
-      <h2>Profil AC <span class="c">Next Level</span></h2>
-      <p>The new version combines three steps:</p>
-    </div>
-    <div class="tri">
-      <div class="d"><b>Diagnosis</b><p>Finding out strengths.</p></div>
-      <div class="r"><b>Reflection</b><p>Thinking about the results.</p></div>
-      <div class="f"><b>Support</b><p>New exercises to work on skills.</p></div>
-    </div>
-    <div class="easy-grid">
-      <div class="card"><h3>Zukunftswege</h3><p>A digital story for grades 5 to 8 about gender stereotypes in career choices.</p></div>
-    </div>
-  </section>
 
-  <section id="en-words" data-r="en" lang="en">
-    <div class="sec-head">
-      <span class="kicker">Glossary</span>
-      <h2>German words <span class="c">you will hear</span></h2>
-      <p>Tap a word to see what it means.</p>
-    </div>
-    <div class="gloss">
-      <button type="button" id="ge-1" aria-pressed="false"><b lang="de">Kompetenz&shy;analyse</b><span>Skills assessment</span></button>
-      <button type="button" id="ge-2" aria-pressed="false"><b lang="de">Kompetenz&shy;profil</b><span>Skills profile: the result document</span></button>
-      <button type="button" id="ge-3" aria-pressed="false"><b lang="de">Selbst&shy;einschätzung</b><span>Self-assessment</span></button>
-      <button type="button" id="ge-4" aria-pressed="false"><b lang="de">Rückmelde&shy;gespräch</b><span>Feedback talk about the results</span></button>
-      <button type="button" id="ge-5" aria-pressed="false"><b lang="de">Berufliche Orientierung</b><span>Career guidance</span></button>
-      <button type="button" id="ge-6" aria-pressed="false"><b lang="de">Praktikum</b><span>Internship or work placement in a company</span></button>
-      <button type="button" id="ge-7" aria-pressed="false"><b lang="de">Förderung</b><span>Support to improve skills</span></button>
-      <button type="button" id="ge-8" aria-pressed="false"><b lang="de">Entwicklungs&shy;plan</b><span>Development plan with next steps</span></button>
-    </div>
-  </section>
 
-  <section id="en-faq" data-r="en" lang="en">
-    <div class="sec-head">
-      <span class="kicker">Questions</span>
-      <h2>Short <span class="c">answers</span></h2>
-    </div>
-    <div class="faq">
-      <details><summary>Are there grades?</summary><p>No. Profil AC shows strengths and interests, independent of school grades.</p></details>
-      <details><summary>Can my child fail?</summary><p>No. Every student receives a profile with strengths and areas to develop.</p></details>
-      <details><summary>Does my child need to prepare?</summary><p>No. There is nothing to study.</p></details>
-      <details><summary>Who sees the results?</summary><p>Teachers use them for support and guidance. Students can see their results through their own login once they are released.</p></details>
-      <details><summary>Is it compulsory?</summary><p>Yes. At general secondary schools in Rhineland-Palatinate, Profil AC is a fixed part of career guidance.</p></details>
-    </div>
-    <div class="callout"><b>Questions?</b><p>Please contact your school, usually the teacher responsible for career guidance. Official information is available in German only.</p></div>
-  </section>
 
-  <!-- ===================== УКРАЇНСЬКА ===================== -->
-  <section class="cine" id="uk-start" data-r="uk" lang="uk">
-    <div class="hero-solo">
-      <span class="kicker">Українська</span>
-      <h1>Profil AC <span class="c">українською</span></h1>
-      <p class="lead">Profil AC — це аналіз компетентностей у середніх школах землі Рейнланд-Пфальц. Учні виконують практичні завдання та тести на комп'ютері, а підготовлені вчителі спостерігають.</p>
-      <p><b>Оцінок немає</b>, і «не скласти» неможливо. Результат — профіль сильних сторін та інтересів. Це початок профорієнтації в школі (<i lang="de">Berufliche Orientierung</i>).</p>
-      <div class="row"><a class="btn" href="#uk-steps">Як це працює</a><a class="btn alt" href="#uk-words">Німецькі слова</a></div>
-      <p class="stand">Станом на <time datetime="2026-10-28">28.10.2026</time></p>
-    </div>
-  </section>
 
-  <section id="uk-steps" data-r="uk" lang="uk">
-    <div class="sec-head">
-      <span class="kicker">Крок за кроком</span>
-      <h2>Як це <span class="c">працює</span></h2>
-    </div>
-    <ol class="easy-steps">
-      <li><span><b>Підготовка.</b> Школа все планує та інформує учнів і батьків.</span></li>
-      <li><span><b>Практичні завдання.</b> Є різні індивідуальні та групові завдання. Приклад групового завдання — разом побудувати кулькову доріжку; інший приклад — спланувати шкільну екскурсію. Кожне завдання триває близько 45 хвилин. Вчителі спостерігають.</span></li>
-      <li><span><b>Тести на комп'ютері.</b> Мислення, навички роботи з ІТ, професійні здібності та анкета про інтереси.</span></li>
-      <li><span><b>Самооцінка.</b> Учні самі оцінюють свої вміння.</span></li>
-      <li><span><b>Профіль компетентностей.</b> Самооцінка учня та спостереження вчителів показані поруч.</span></li>
-      <li><span><b>Бесіда щодо результатів.</b> Учень і вчитель обговорюють результати та домовляються про наступні кроки, наприклад, про практику на підприємстві.</span></li>
-    </ol>
-  </section>
 
-  <section id="uk-skills" data-r="uk" lang="uk">
-    <div class="sec-head">
-      <span class="kicker">Що оцінюється</span>
-      <h2>Навички, <span class="c">а не шкільні предмети</span></h2>
-    </div>
-    <div class="easy-grid">
-      <div class="card"><h3>Соціальні навички</h3><p>Спілкування, сприйняття критики та розв'язання конфліктів, робота в команді.</p></div>
-      <div class="card"><h3>Методичні навички</h3><p>Планування, розв'язання проблем, презентація.</p></div>
-      <div class="card"><h3>Особистісні якості</h3><p>Наполегливість, самостійність, охайність, відповідальність.</p></div>
-      <div class="card"><h3>Мислення</h3><p>Концентрація, просторова уява, пам'ять, логічне мислення.</p></div>
-      <div class="card"><h3>Інтереси</h3><p>Професійні здібності та інтереси у 16 групах професій.</p></div>
-    </div>
-  </section>
 
-  <section id="uk-new" data-r="uk" lang="uk">
-    <div class="sec-head">
-      <span class="kicker">Нове з 2026/2027 навчального року</span>
-      <h2>Profil AC <span class="c">Next Level</span></h2>
-      <p>Нова версія поєднує три кроки:</p>
-    </div>
-    <div class="tri">
-      <div class="d"><b>Діагностика</b><p>Визначення сильних сторін.</p></div>
-      <div class="r"><b>Рефлексія</b><p>Осмислення результатів.</p></div>
-      <div class="f"><b>Підтримка</b><p>Нові вправи для розвитку навичок.</p></div>
-    </div>
-    <div class="easy-grid">
-      <div class="card"><h3>Zukunftswege</h3><p>Цифрова історія для 5–8 класів про гендерні стереотипи у виборі професії.</p></div>
-    </div>
-  </section>
 
-  <section id="uk-words" data-r="uk" lang="uk">
-    <div class="sec-head">
-      <span class="kicker">Словник</span>
-      <h2>Німецькі слова, <span class="c">які ви почуєте</span></h2>
-      <p>Натисніть на слово, щоб побачити переклад.</p>
-    </div>
-    <div class="gloss">
-      <button type="button" id="gu-1" aria-pressed="false"><b lang="de">Kompetenz&shy;analyse</b><span>Аналіз компетентностей</span></button>
-      <button type="button" id="gu-2" aria-pressed="false"><b lang="de">Kompetenz&shy;profil</b><span>Профіль компетентностей: документ з результатами</span></button>
-      <button type="button" id="gu-3" aria-pressed="false"><b lang="de">Selbst&shy;einschätzung</b><span>Самооцінка</span></button>
-      <button type="button" id="gu-4" aria-pressed="false"><b lang="de">Rückmelde&shy;gespräch</b><span>Бесіда щодо результатів</span></button>
-      <button type="button" id="gu-5" aria-pressed="false"><b lang="de">Berufliche Orientierung</b><span>Профорієнтація</span></button>
-      <button type="button" id="gu-6" aria-pressed="false"><b lang="de">Praktikum</b><span>Практика на підприємстві</span></button>
-      <button type="button" id="gu-7" aria-pressed="false"><b lang="de">Förderung</b><span>Підтримка для розвитку навичок</span></button>
-      <button type="button" id="gu-8" aria-pressed="false"><b lang="de">Entwicklungs&shy;plan</b><span>План розвитку з наступними кроками</span></button>
-    </div>
-  </section>
 
-  <section id="uk-faq" data-r="uk" lang="uk">
-    <div class="sec-head">
-      <span class="kicker">Запитання</span>
-      <h2>Короткі <span class="c">відповіді</span></h2>
-    </div>
-    <div class="faq">
-      <details><summary>Чи ставлять оцінки?</summary><p>Ні. Profil AC показує сильні сторони та інтереси незалежно від шкільних оцінок.</p></details>
-      <details><summary>Чи може дитина «не скласти»?</summary><p>Ні. Кожен учень отримує профіль із сильними сторонами та напрямами для розвитку.</p></details>
-      <details><summary>Чи потрібно готуватися?</summary><p>Ні. Нічого вчити не потрібно.</p></details>
-      <details><summary>Хто бачить результати?</summary><p>Вчителі використовують їх для підтримки та консультацій. Учні можуть переглянути свої результати через власний логін, коли їх відкриють.</p></details>
-      <details><summary>Чи це обов'язково?</summary><p>Так. У загальноосвітніх середніх школах Рейнланд-Пфальцу Profil AC є обов'язковою частиною профорієнтації.</p></details>
-    </div>
-    <div class="callout"><b>Є запитання?</b><p>Зверніться до школи, зазвичай до вчителя, відповідального за профорієнтацію. Офіційна інформація доступна лише німецькою мовою.</p></div>
-  </section>
 
 
   <!-- QUIZ -->
@@ -1637,8 +1621,6 @@ body[data-role="l"] main > section { order: var(--l, 50); }
         <div class="row" style="justify-content:space-between"><span class="kicker">Quiz</span><button class="sound-toggle" id="snd" type="button" aria-pressed="true">Töne an</button></div>
         <h2 data-r="s">Checkst du <span class="c">Profil AC?</span></h2>
         <h2 data-r="x">Mach das <span class="c">Quiz</span></h2>
-        <h2 data-r="en">Test your <span class="c">knowledge</span></h2>
-        <h2 data-r="uk">Перевірте <span class="c">свої знання</span></h2>
         <p class="soft" data-r="x">8 einfache Fragen. Nach jeder Frage bekommst du eine Erklärung.</p>
         <h2 data-r="e">Gemeinsam <span class="c">raten</span></h2>
         <h2 data-r="l">Quiz <span class="c">für Ihre Klasse</span></h2>
@@ -1711,7 +1693,8 @@ function setRole(r, scroll) {
   if (scroll !== false) window.scrollTo(0, 0);
 }
 function fromHash() {
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1).split("~")[0];
+  if (h === "english" || h === "ukrainska") { window.PAC_I18N?.set(h === "english" ? "en" : "uk"); setRole(null); return; }
   if (h === "quiz") { setRole("s", false); return; }
   if (h in ROLE_HASH) setRole(ROLE_HASH[h]);
   else if (!h) setRole(null);
@@ -1852,7 +1835,7 @@ window.addEventListener("hashchange", fromHash);
       const done = answered !== null;
       box.innerHTML = `<span class="mf-count">${k + 1} / ${set.length} · ${right} richtig</span><p class="stmt">${esc2(t)}</p>
         <div class="pick"><button type="button" id="${key}-m" class="myth" data-v="0"${done ? " disabled" : ""}>Mythos</button><button type="button" id="${key}-f" class="fact" data-v="1"${done ? " disabled" : ""}>Fakt</button></div>
-        ${done ? `<p class="why"><b>${answered === isFact ? "Richtig!" : (du ? "Leider falsch." : "Nicht ganz.")}</b> ${isFact ? "Fakt:" : "Mythos:"} ${esc2(why)}</p><button class="btn" type="button" id="${key}-next" data-act="next">${k === set.length - 1 ? "Ergebnis" : "Weiter"}</button>` : ""}`;
+        ${done ? `<p class="why"><b>${answered === isFact ? "Richtig!" : (du ? "Leider falsch." : "Nicht ganz.")}</b> <span>${isFact ? "Fakt:" : "Mythos:"}</span> <span>${esc2(why)}</span></p><button class="btn" type="button" id="${key}-next" data-act="next">${k === set.length - 1 ? "Ergebnis" : "Weiter"}</button>` : ""}`;
       if (done) box.querySelectorAll(".pick button").forEach(b => { const v = b.dataset.v === "1"; if (v === isFact) b.classList.add("right"); else if (v === answered) b.classList.add("wrong"); });
     };
     box.addEventListener("click", (e) => {
@@ -1987,58 +1970,69 @@ window.addEventListener("hashchange", fromHash);
   });
   const lfMsg = document.getElementById("lf-msg");
   document.getElementById("lf-copy").addEventListener("click", () => {
-    const text = "Rückmeldegespräch Profil AC – Leitfaden\n\n" + lfByPhase().map(([n, ts], i) => `${i + 1}. ${n}\n${ts.map(t => "  – " + t).join("\n")}`).join("\n\n");
+    const tt = (x) => (window.PAC_I18N ? window.PAC_I18N.t(x) : x); const text = tt("Rückmeldegespräch Profil AC") + " – " + tt("Gesprächsleitfaden") + "\n\n" + lfByPhase().map(([n, ts], i) => `${i + 1}. ${tt(n)}\n${ts.map(t => "  – " + tt(t)).join("\n")}`).join("\n\n");
     const fallback = () => { const r = document.createRange(); r.selectNodeContents(lfGuide); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); lfMsg.textContent = "Kopieren ging nicht automatisch. Der Leitfaden ist markiert: Strg+C bzw. Cmd+C drücken."; };
     try { navigator.clipboard.writeText(text).then(() => { lfMsg.textContent = "Kopiert. Sie können den Leitfaden jetzt einfügen."; }, fallback); } catch (err) { fallback(); }
   });
   // Leitfaden als PDF zum Ausdrucken
   const loadPdfLib = () => window.jspdf ? Promise.resolve(window.jspdf) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; sc.onload = () => ok(window.jspdf); sc.onerror = no; document.head.appendChild(sc); });
   const pdfText = (t) => String(t).replace(/[„“”]/g, '"').replace(/[‚‘’]/g, "'").replace(/…/g, "...").replace(/\u00ad/g, "");
+  // Schrift mit lateinischen und kyrillischen Zeichen, damit das PDF in jeder Sprache stimmt
+  const T = (x) => (window.PAC_I18N ? window.PAC_I18N.t(x) : x);
+  const fontBase = (window.PAC_I18N_BASE || "i18n/").replace(/i18n\/$/, "fonts/");
+  const toB64 = (buf) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  let fontData = null;
+  const loadFonts = async () => fontData || (fontData = Object.fromEntries(await Promise.all(["Regular", "Bold", "Italic"].map(async (w) => [w, toB64(await (await fetch(fontBase + "pdf-" + w + ".ttf")).arrayBuffer())]))));
   async function lfPdf() {
     const groups = lfByPhase();
     if (!groups.length) { lfMsg.textContent = "Bitte zuerst Formulierungen übernehmen."; return; }
     lfMsg.textContent = "PDF wird erstellt …";
-    let lib; try { lib = await loadPdfLib(); } catch (e) { lfMsg.textContent = "Das PDF-Werkzeug konnte nicht geladen werden. Bitte später erneut versuchen."; return; }
+    let lib, fonts = null; try { lib = await loadPdfLib(); } catch (e) { lfMsg.textContent = "Das PDF-Werkzeug konnte nicht geladen werden. Bitte später erneut versuchen."; return; }
+    try { fonts = await loadFonts(); } catch (e) { fonts = null; }
     const doc = new lib.jsPDF({ unit: "mm", format: "a4" }), W = 210, L = 18, R = 192, maxW = R - L - 8;
+    let FONT = "helvetica";
+    if (fonts) { for (const [w, st] of [["Regular", "normal"], ["Bold", "bold"], ["Italic", "italic"]]) { doc.addFileToVFS("pdf-" + w + ".ttf", fonts[w]); doc.addFont("pdf-" + w + ".ttf", "PacSans", st); } FONT = "PacSans"; }
+    const txt = (x) => (fonts ? T(x) : pdfText(T(x)));
     let y = 0;
     const page = () => { doc.addPage(); y = 20; };
     const need = (h) => { if (y + h > 280) page(); };
     // Kopf
     doc.setFillColor(226, 0, 122); doc.rect(0, 0, W, 30, "F");
-    doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.text("Rückmeldegespräch Profil AC", L, 14);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.text("Gesprächsleitfaden, stärkenorientiert", L, 22);
-    y = 42; doc.setTextColor(20, 22, 43); doc.setFontSize(10);
-    [["Schüler*in", L], ["Datum", 120]].forEach(([t, x]) => { doc.text(t + ":", x, y); doc.setDrawColor(180, 176, 168); doc.line(x + (t === "Datum" ? 14 : 22), y + 1, x === L ? 112 : R, y + 1); });
-    y += 9; [["Lehrkraft", L], ["Eltern dabei", 120]].forEach(([t, x]) => { doc.text(t + ":", x, y); doc.line(x + (t === "Lehrkraft" ? 20 : 25), y + 1, x === L ? 112 : R, y + 1); });
+    doc.setTextColor(255, 255, 255); doc.setFont(FONT, "bold"); doc.setFontSize(18); doc.text(txt("Rückmeldegespräch Profil AC"), L, 14);
+    doc.setFont(FONT, "normal"); doc.setFontSize(11); doc.text(txt("Gesprächsleitfaden, stärkenorientiert"), L, 22);
+    y = 42; doc.setTextColor(20, 22, 43); doc.setFontSize(10); doc.setDrawColor(180, 176, 168);
+    const field = (label, x, x2) => { const t = txt(label) + ":"; doc.text(t, x, y); doc.line(x + doc.getTextWidth(t) + 2, y + 1, x2, y + 1); };
+    field("Schüler*in", L, 112); field("Datum", 120, R);
+    y += 9; field("Lehrkraft", L, 112); field("Eltern dabei", 120, R);
     y += 10;
     doc.setFillColor(239, 231, 218); doc.roundedRect(L, y, R - L, 14, 2, 2, "F");
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.text("Grundhaltung:", L + 4, y + 6);
-    doc.setFont("helvetica", "normal"); doc.text("Stärkenorientierung · Wertschätzung · Augenhöhe · Selbstverantwortung der Schüler*innen", L + 4, y + 11);
+    doc.setFont(FONT, "bold"); doc.setFontSize(9.5); doc.text(txt("Grundhaltung:"), L + 4, y + 6);
+    doc.setFont(FONT, "normal"); doc.text(doc.splitTextToSize(txt("Stärkenorientierung · Wertschätzung · Augenhöhe · Selbstverantwortung der Schüler*innen"), R - L - 8)[0], L + 4, y + 11);
     y += 22;
     groups.forEach(([n, ts], gi) => {
-      const ph = LF.find(x => x[0] === n), tip = ph ? pdfText(ph[1]) : "";
+      const ph = LF.find(x => x[0] === n), tip = ph ? txt(ph[1]) : "";
       need(20);
       doc.setFillColor(0, 177, 230); doc.circle(L + 3.5, y - 1.3, 3.5, "F");
-      doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(String(gi + 1), L + 3.5, y, { align: "center" });
-      doc.setTextColor(20, 22, 43); doc.setFontSize(13); doc.text(pdfText(n), L + 10, y);
+      doc.setTextColor(255, 255, 255); doc.setFont(FONT, "bold"); doc.setFontSize(10); doc.text(String(gi + 1), L + 3.5, y, { align: "center" });
+      doc.setTextColor(20, 22, 43); doc.setFontSize(13); doc.text(txt(n), L + 10, y);
       y += 5.5;
-      if (tip) { doc.setFont("helvetica", "italic"); doc.setFontSize(9); doc.setTextColor(85, 88, 110); const tl = doc.splitTextToSize(tip, maxW); need(tl.length * 4.2); doc.text(tl, L + 10, y); y += tl.length * 4.2 + 1.5; }
-      doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.setTextColor(20, 22, 43);
+      if (tip) { doc.setFont(FONT, "italic"); doc.setFontSize(9); doc.setTextColor(85, 88, 110); const tl = doc.splitTextToSize(tip, maxW); need(tl.length * 4.2); doc.text(tl, L + 10, y); y += tl.length * 4.2 + 1.5; }
+      doc.setFont(FONT, "normal"); doc.setFontSize(10.5); doc.setTextColor(20, 22, 43);
       ts.forEach((t) => {
-        const ls = doc.splitTextToSize(pdfText(t), maxW - 8); need(ls.length * 5 + 2);
+        const ls = doc.splitTextToSize(txt(t), maxW - 8); need(ls.length * 5 + 2);
         doc.setDrawColor(226, 0, 122); doc.rect(L + 10, y - 3.2, 3.2, 3.2);
         doc.text(ls, L + 16, y); y += ls.length * 5 + 1.6;
       });
-      need(12); doc.setFontSize(8.5); doc.setTextColor(150, 146, 140); doc.text("Notizen:", L + 10, y + 3);
-      doc.setDrawColor(215, 210, 200); doc.line(L + 25, y + 4, R, y + 4); doc.line(L + 10, y + 10, R, y + 10);
+      need(12); doc.setFontSize(8.5); doc.setTextColor(150, 146, 140); const nt = txt("Notizen:"); doc.text(nt, L + 10, y + 3);
+      doc.setDrawColor(215, 210, 200); doc.line(L + 12 + doc.getTextWidth(nt), y + 4, R, y + 4); doc.line(L + 10, y + 10, R, y + 10);
       y += 17;
     });
     need(30);
-    doc.setTextColor(20, 22, 43); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text("Vereinbarungen für den Entwicklungsplan", L, y); y += 7;
-    doc.setFont("helvetica", "normal"); doc.setFontSize(10);
-    ["Ziel:", "Erster Schritt:", "Unterstützung durch:", "Nächstes Gespräch am:"].forEach(t => { need(9); doc.text(t, L, y); doc.setDrawColor(180, 176, 168); doc.line(L + 40, y + 1, R, y + 1); y += 9; });
+    doc.setTextColor(20, 22, 43); doc.setFont(FONT, "bold"); doc.setFontSize(12); doc.text(txt("Vereinbarungen für den Entwicklungsplan"), L, y); y += 7;
+    doc.setFont(FONT, "normal"); doc.setFontSize(10);
+    ["Ziel:", "Erster Schritt:", "Unterstützung durch:", "Nächstes Gespräch am:"].forEach(t => { need(9); const tt = txt(t); doc.text(tt, L, y); doc.setDrawColor(180, 176, 168); doc.line(L + Math.max(40, doc.getTextWidth(tt) + 3), y + 1, R, y + 1); y += 9; });
     const pages = doc.getNumberOfPages();
-    for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150, 146, 140); doc.text(`Profil AC · Gesprächsleitfaden · Seite ${i} von ${pages}`, L, 290); }
+    for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFont(FONT, "normal"); doc.setFontSize(8); doc.setTextColor(150, 146, 140); doc.text(txt(`Profil AC · Gesprächsleitfaden · Seite ${i} von ${pages}`), L, 290); }
     const name = "Gespraechsleitfaden-Profil-AC.pdf", blob = doc.output("blob");
     const dl = window.claude && window.claude.use ? await window.claude.use("downloads").catch(() => null) : null;
     if (dl) {
@@ -2249,26 +2243,6 @@ const QSETS = {
     { area: "N", q: "Was ist neu bei Profil AC Next Level?", options: ["Es gibt Übungen. Damit wirst du besser.", "Es gibt jetzt Noten.", "Es gibt keine Aufgaben mehr."], answer: 0, why: "Neu sind Übungen. Damit kannst du besser werden." },
     { area: "N", type: "tf", q: "Es gibt Jungen-Berufe und Mädchen-Berufe.", answer: false, why: "Stimmt nicht. Jeder Mensch kann jeden Beruf lernen." }
   ],
-  en: [
-    { area: "G", q: "Are there grades in Profil AC?", options: ["Yes, every task is graded", "No, it shows strengths and interests", "Only in maths"], answer: 1, why: "There are no grades. Profil AC shows strengths and interests." },
-    { area: "G", type: "tf", q: "Students can fail Profil AC.", answer: false, why: "False. Every student receives a profile." },
-    { area: "A", q: "How long does one observation task take?", options: ["About 10 minutes", "About 45 minutes", "A whole day"], answer: 1, why: "Each task takes about 45 minutes." },
-    { area: "A", q: "Who observes the students during the tasks?", options: ["Trained teachers", "Parents", "Company managers"], answer: 0, why: "Trained teachers from the school observe the tasks." },
-    { area: "K", q: "Building a marble run together is an example of …", options: ["a group task", "a computer test", "homework"], answer: 0, why: "It is one example of a group task. There are many different individual and group tasks." },
-    { area: "K", type: "tf", q: "Students also assess their own skills.", answer: true, why: "True. The profile shows the self-assessment next to the teachers' observations." },
-    { area: "N", q: "What is new with Profil AC Next Level?", options: ["Support modules to develop skills", "Grades for every task", "Fewer tasks"], answer: 0, why: "Next Level adds reflection and new support modules." },
-    { area: "N", q: "What is the module “Zukunftswege” about?", options: ["Gender stereotypes in career choices", "Maths exercises", "Writing job applications"], answer: 0, why: "Zukunftswege is a digital story about gender stereotypes in choosing a career." }
-  ],
-  uk: [
-    { area: "G", q: "Чи ставлять оцінки в Profil AC?", options: ["Так, за кожне завдання", "Ні, він показує сильні сторони та інтереси", "Лише з математики"], answer: 1, why: "Оцінок немає. Profil AC показує сильні сторони та інтереси." },
-    { area: "G", type: "tf", q: "Profil AC можна «не скласти».", answer: false, why: "Неправда. Кожен учень отримує профіль." },
-    { area: "A", q: "Скільки триває одне завдання зі спостереженням?", options: ["Близько 10 хвилин", "Близько 45 хвилин", "Цілий день"], answer: 1, why: "Кожне завдання триває близько 45 хвилин." },
-    { area: "A", q: "Хто спостерігає за учнями під час завдань?", options: ["Підготовлені вчителі", "Батьки", "Керівники підприємств"], answer: 0, why: "Підготовлені вчителі школи спостерігають за завданнями." },
-    { area: "K", q: "Разом побудувати кулькову доріжку — це приклад …", options: ["групового завдання", "тесту на комп'ютері", "домашнього завдання"], answer: 0, why: "Це один із прикладів групового завдання. Є багато різних індивідуальних і групових завдань." },
-    { area: "K", type: "tf", q: "Учні також самі оцінюють свої вміння.", answer: true, why: "Правда. Профіль показує самооцінку поруч зі спостереженнями вчителів." },
-    { area: "N", q: "Що нового в Profil AC Next Level?", options: ["Модулі підтримки для розвитку навичок", "Оцінки за кожне завдання", "Менше завдань"], answer: 0, why: "Next Level додає рефлексію та нові модулі підтримки." },
-    { area: "N", q: "Про що модуль «Zukunftswege»?", options: ["Про гендерні стереотипи у виборі професії", "Про вправи з математики", "Про написання резюме"], answer: 0, why: "Zukunftswege — цифрова історія про гендерні стереотипи у виборі професії." }
-  ]
 };
 
 const T = {
@@ -2276,10 +2250,6 @@ const T = {
     ranks: [["Next-Level-Profi", "Alles richtig. Du könntest das Rückmeldegespräch selbst führen."], ["Voll im Bilde", "Stark! Ein paar Details noch, dann hast du alles drauf."], ["Auf dem Weg", "Die Basics sitzen. Schau dir unten an, was noch fehlt."], ["Noch Luft nach oben", "Kein Stress, dafür ist das Quiz da. Lies oben kurz nach und versuch's nochmal."]] },
   x: { areas: { G: "Grundlagen", A: "Ablauf", K: "Aufgaben", N: "Neu" }, q: "Frage", title: "Was weißt du über Profil AC?", intro: "Es gibt 8 Fragen. Nach jeder Frage siehst du die Antwort.", perks: ["Fragen", "Themen", "Bonus für Serien"], go: "Los geht's", record: "Dein Rekord", yes: "Stimmt", no: "Stimmt nicht", check: "Prüfen", resort: "Neu sortieren", right: "Richtig!", combo: (n) => `${n} richtig hintereinander!`, wrong: "Leider falsch.", next: "Weiter", result: "Ergebnis zeigen", raster: "Dein Ergebnis", rasterText: "Hier siehst du: Was weißt du schon gut?", strong: "Gut", grow: "Noch üben", review: "Lies noch einmal nach", again: "Nochmal spielen", top: "Nach oben", longest: "Beste Serie", newRec: "Neuer Rekord!", rec: "Rekord",
     ranks: [["Super!", "Alles richtig."], ["Sehr gut!", "Fast alles richtig."], ["Gut!", "Du weißt schon viel."], ["Weiter üben", "Lies oben nach und spiel noch einmal."]] },
-  en: { areas: { G: "Basics", A: "Process", K: "Skills", N: "Next Level" }, q: "Question", title: "How much do you know about Profil AC?", intro: "8 questions. After each one you see the explanation, and at the end your own skills grid.", perks: ["Questions", "Topics", "Combo bonus"], go: "Start", record: "Your best", yes: "True", no: "False", check: "Check", resort: "Reset", right: "Correct!", combo: (n) => `Combo ×${n}! Great run.`, wrong: "Not quite.", next: "Next", result: "Show result", raster: "Your skills grid", rasterText: "Profil AC ends with a profile of strengths and areas to develop. Here is yours for the quiz.", strong: "Strength", grow: "To develop", review: "Read again", again: "Play again", top: "Back to top", longest: "Longest combo", newRec: "New best!", rec: "Best",
-    ranks: [["Profil AC pro", "All correct!"], ["Well informed", "Great, just a few details missing."], ["On your way", "You know the basics."], ["Room to grow", "Read the page above and try again."]] },
-  uk: { areas: { G: "Основи", A: "Процес", K: "Навички", N: "Next Level" }, q: "Питання", title: "Що ви знаєте про Profil AC?", intro: "8 питань. Після кожного — пояснення, а в кінці — ваша власна таблиця результатів.", perks: ["Питань", "Теми", "Бонус за серію"], go: "Почати", record: "Ваш рекорд", yes: "Правда", no: "Неправда", check: "Перевірити", resort: "Скинути", right: "Правильно!", combo: (n) => `Серія ×${n}!`, wrong: "Не зовсім.", next: "Далі", result: "Показати результат", raster: "Ваша таблиця", rasterText: "Profil AC завершується профілем сильних сторін і напрямів для розвитку. Ось ваш — для вікторини.", strong: "Сильна сторона", grow: "Для розвитку", review: "Перечитайте", again: "Грати ще раз", top: "Нагору", longest: "Найдовша серія", newRec: "Новий рекорд!", rec: "Рекорд",
-    ranks: [["Знавець Profil AC", "Усе правильно!"], ["Добре обізнані", "Чудово, бракує лише кількох деталей."], ["На правильному шляху", "Основи ви знаєте."], ["Є куди рости", "Перечитайте сторінку вище та спробуйте ще раз."]] }
 };
 
 const $ = (id) => document.getElementById(id);
@@ -2541,11 +2511,12 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
   const synth = window.speechSynthesis;
   if (synth && "SpeechSynthesisUtterance" in window) {
     let current = null;
-    const LANG = { en: ["en-GB", /^en/i], uk: ["uk-UA", /^uk/i] };
+    const LANG = { en: ["en-GB", /^en/i], uk: ["uk-UA", /^uk/i], es: ["es-ES", /^es/i] };
     const L10N = { de: ["Vorlesen", "Stopp", "Keine deutsche Stimme auf diesem Gerät"], en: ["Read aloud", "Stop", "No English voice on this device"], uk: ["Прослухати", "Стоп", "На цьому пристрої немає українського голосу"] };
     const cur = () => (document.body.dataset.role === "en" || document.body.dataset.role === "uk") ? document.body.dataset.role : "de";
     const label = (i) => L10N[cur()][i];
-    const voice = () => (synth.getVoices() || []).find(v => (LANG[cur()] ? LANG[cur()][1] : /^de/i).test(v.lang));
+    const sl = () => (window.PAC_I18N && window.PAC_I18N.lang) || "de";
+    const voice = () => (synth.getVoices() || []).find(v => (LANG[sl()] ? LANG[sl()][1] : /^de/i).test(v.lang));
     const relabel = () => document.querySelectorAll(".read-btn").forEach(b => { if (b.getAttribute("aria-pressed") !== "true") b.lastChild.textContent = label(0); });
     document.addEventListener("rolechange", () => { stop(); relabel(); });
     const stop = () => {
@@ -3115,7 +3086,7 @@ main > section.cine { min-height: calc(100svh - 96px); justify-content: flex-end
     const L = T[lang()];
     list.forEach((sec) => sec.classList.toggle("is-read", read.has(sec.id)));
     if (paint.last !== read.size) { paint.last = read.size; document.dispatchEvent(new Event("readchange")); }
-    [...segs.children].forEach((b, i) => { const s = list[i], done = read.has(s.id); b.classList.toggle("read", done); b.classList.toggle("cur", i === curIdx); b.setAttribute("aria-label", `${L[0]} ${i + 1}: ${b.dataset.t}${done ? ", " + L[1] : ""}`); });
+    [...segs.children].forEach((b, i) => { const s = list[i], done = read.has(s.id); b.classList.toggle("read", done); b.classList.toggle("cur", i === curIdx); const tt = (x) => (window.PAC_I18N ? window.PAC_I18N.t(x) : x); b.setAttribute("aria-label", `${tt(L[0])} ${i + 1}: ${b.dataset.t}${done ? ", " + tt(L[1]) : ""}`); });
     count.textContent = `${read.size ? list.filter((s) => read.has(s.id)).length : 0} ${L[6]} ${list.length}`;
   }
   function tick() {
@@ -3155,6 +3126,7 @@ main > section.cine { min-height: calc(100svh - 96px); justify-content: flex-end
   setInterval(tick, 1500);
   document.addEventListener("rolechange", () => { toastShown = false; requestAnimationFrame(() => { build(); tick(); }); });
   document.addEventListener("chapterchange", () => requestAnimationFrame(() => { build(); tick(); }));
+  document.addEventListener("langchange", () => requestAnimationFrame(() => { build(); tick(); }));
   build(); tick();
 })();
 </script>
@@ -3349,7 +3321,7 @@ main > section.cine { min-height: calc(100svh - 96px); justify-content: flex-end
     const [, truth, why] = SET[k], ok = isFact === truth; if (ok) right++;
     window.sfx?.(ok ? "ok" : "no");
     const top = box.querySelector(".sw-card.top");
-    const fb = { cls: ok ? "ok" : "no", html: `<b>${ok ? "Richtig!" : "Leider falsch."}</b>${truth ? "Fakt" : "Mythos"}: ${esc(why)}` };
+    const fb = { cls: ok ? "ok" : "no", html: `<b>${ok ? "Richtig!" : "Leider falsch."}</b><span>${truth ? "Fakt:" : "Mythos:"}</span> <span>${esc(why)}</span>` };
     if (top && !RM.matches) { top.style.transform = `translateX(${isFact ? 140 : -140}%) rotate(${isFact ? 24 : -24}deg)`; top.style.opacity = "0"; }
     setTimeout(() => { k++; busy = false; draw(fb); box.querySelector(".sw-btns button")?.focus({ preventScroll: true }); }, RM.matches ? 0 : 380);
   }
@@ -3601,7 +3573,7 @@ body[data-role="s"] .switch, body[data-role="e"] .switch, body[data-role="l"] .s
   });
   document.addEventListener("rolechange", () => { ch = 0; game = null; if (seg) seg.querySelector('[data-kp="0"]').click(); apply(false); });
   // Direktlink aufs Quiz (z. B. per QR-Code): …/info/#quiz
-  const quizLink = () => { if (location.hash !== "#quiz" || role() !== "s") return; ch = 2; game = "quiz"; played.add("quiz"); apply(false); jumpTo(document.getElementById("quiz")); };
+  const quizLink = () => { if (!/^#quiz(~|$)/.test(location.hash) || role() !== "s") return; ch = 2; game = "quiz"; played.add("quiz"); apply(false); jumpTo(document.getElementById("quiz")); };
   addEventListener("hashchange", () => setTimeout(quizLink, 0));
   apply(false);
   setTimeout(quizLink, 0);
@@ -3768,3 +3740,14 @@ body:not([data-role]) .nav::before { display: none; }
   document.body.appendChild(b);
 })();
 </script>
+<style>
+/* Texte aus CSS je Sprache */
+html[lang="en"] .gloss button::after { content: "Tap"; } html[lang="uk"] .gloss button::after { content: "Натисніть"; } html[lang="es"] .gloss button::after { content: "Toca"; }
+html[lang="en"] .site main > section.is-read > .sec-head::before { content: "✓ Read"; } html[lang="uk"] .site main > section.is-read > .sec-head::before { content: "✓ Прочитано"; } html[lang="es"] .site main > section.is-read > .sec-head::before { content: "✓ Leído"; }
+@media (max-width: 640px) {
+  html[lang="en"] body[data-role] .switch::after { content: "Role"; } html[lang="uk"] body[data-role] .switch::after { content: "Роль"; } html[lang="es"] body[data-role] .switch::after { content: "Rol"; }
+}
+/* Platz für die Sprachwahl oben rechts neben der Leiste */
+@media (max-width: 1500px) { body[data-role] .nav-in { margin-right: 74px; } }
+@media (max-width: 640px) { body[data-role] .nav-in { margin-right: 52px; } body[data-role="s"] .switch::after, body[data-role="e"] .switch::after, body[data-role="l"] .switch::after { content: none !important; } }
+</style>
