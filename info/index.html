@@ -4043,3 +4043,24 @@ body:not([data-role]) .vstage { display:none; }
 @media (prefers-reduced-motion:reduce) { body:not([data-role]) .chooser::before { animation:none; } }
 }
 </style>
+<style>
+/* Sprachwahl im Seitenstil: Navy, feine Linien, Magenta für die gewählte Sprache */
+@media screen {
+body .lang-pick { font-family:var(--font-body, "Outfit", sans-serif); }
+body .lang-pick .lang-btn { min-height:44px; padding:8px 6px; gap:10px; background:transparent; color:#fff; box-shadow:none; border:0; border-bottom:2px solid rgba(255,255,255,.35); border-radius:0; transition:border-color .25s ease; }
+body .lang-pick .lang-btn:hover, body .lang-pick .lang-btn[aria-expanded="true"] { border-bottom-color:#ff3d9e; }
+body .lang-pick .lang-btn b { display:inline; font:800 .95rem/1 var(--font-display, "Montserrat", sans-serif); letter-spacing:.2em; text-shadow:0 2px 12px rgba(20,22,43,.9); }
+body .lang-pick .lang-btn svg, body .lang-pick .lang-menu svg { width:24px; height:24px; border-radius:50%; box-shadow:0 0 0 2px rgba(255,255,255,.55); }
+body .lang-pick .lang-btn::after { content:""; width:7px; height:7px; border:solid #fff; border-width:0 2px 2px 0; rotate:45deg; translate:0 -2px; opacity:.85; }
+body .lang-pick .lang-menu { min-width:230px; top:calc(100% + 10px); padding:6px 20px; gap:0; background:rgba(20,22,43,.96); color:#fff; border:1px solid rgba(255,255,255,.16); border-top:3px solid #ff3d9e; border-radius:0 0 16px 16px; box-shadow:0 30px 60px -20px rgba(0,0,0,.7); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+body .lang-pick .lang-menu[hidden] { display:none; }
+body .lang-pick .lang-menu button { min-height:54px; gap:14px; padding:12px 0; border-radius:0; border-bottom:1px solid rgba(255,255,255,.14); background:transparent; color:#d9dbea; font:600 1.08rem/1.2 var(--font-body, "Outfit", sans-serif); }
+body .lang-pick .lang-menu button:last-of-type { border-bottom:0; }
+body .lang-pick .lang-menu button:hover, body .lang-pick .lang-menu button:focus-visible { background:transparent; color:#fff; }
+body .lang-pick .lang-menu button:hover svg { box-shadow:0 0 0 2px #2cc4f2; }
+body .lang-pick .lang-menu button[aria-checked="true"] { background:transparent; color:#ff3d9e; font-weight:700; }
+body .lang-pick .lang-menu button[aria-checked="true"] svg { box-shadow:0 0 0 2px #ff3d9e; }
+body .lang-pick .lang-note { color:#b9bbd3; padding:10px 0 6px; }
+}
+@media screen and (max-width:640px) { body .lang-pick .lang-btn b { display:none; } body .lang-pick .lang-btn { gap:8px; } }
+</style>
