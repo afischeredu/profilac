@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profil AC in 3D</title>
+<meta name="claude:search" content="A scroll-driven 3D page in German about the Profil AC competence analysis in Rheinland-Pfalz. Scrolling turns a glowing radar chart through the five steps from preparation to support. Dark cinematic look with particles.">
+<meta name="description" content="Kinohafte 3D-Reise durch die Kompetenzanalyse Profil AC in Rheinland-Pfalz.">
+<style>
+:root{--bg:#0d0f20;--ink:#f8f4ec;--soft:#b9bcd8;--magenta:#ff3d9e;--cyan:#2cc4f2;--gold:#ffc857;--card:rgba(20,22,43,.72);--line:#2e3258;
+--fd:"Archivo","Arial Narrow",Arial,sans-serif;--fb:"Rubik","Segoe UI",system-ui,sans-serif;--fm:"Space Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:1.05rem/1.6 var(--fb);overflow-x:clip}
+a{color:var(--cyan)}
+#szene{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:pan-y;opacity:0;transition:opacity 1s}
+#szene.da{opacity:1}
+.still{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 60% 45% at 62% 45%,#2b1f58 0,#171a38 40%,#0d0f20 75%)}
+.vignette{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(5,6,14,.75) 100%)}
+.balken{position:fixed;left:0;right:0;height:4vh;background:#05060e;z-index:3;pointer-events:none}
+.balken.o{top:0}.balken.u{bottom:0}
+main{position:relative;z-index:2}
+.szene-text{min-height:100vh;display:flex;align-items:center;padding:12vh clamp(18px,7vw,110px)}
+.szene-text.r{justify-content:flex-end}
+.szene-text.m{justify-content:center;text-align:center}
+.box{max-width:30rem;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transform:translateY(40px);transition:opacity .7s,transform .7s}
+.box.in{opacity:1;transform:none}
+.m .box{max-width:46rem;background:transparent;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 2px 24px #05060e}
+.kicker{font:700 .75rem/1.4 var(--fm);letter-spacing:.18em;text-transform:uppercase;color:var(--magenta)}
+h1,h2{font-family:var(--fd);text-transform:uppercase;line-height:1.02;margin:.35em 0 .4em;letter-spacing:-.01em;overflow-wrap:break-word;hyphens:auto}
+h1{font-size:clamp(2.6rem,9vw,6.5rem);font-weight:900}
+h1 span{color:var(--cyan)}
+h2{font-size:clamp(1.7rem,4.4vw,3rem);font-weight:900}
+p{margin:.6em 0;color:var(--soft)}
+.box p b,.box li b{color:var(--ink)}
+ul{padding:0;margin:14px 0 0;list-style:none;display:flex;flex-direction:column;gap:8px}
+li{padding-left:18px;position:relative;color:var(--soft)}
+li::before{content:"";position:absolute;left:0;top:.6em;width:8px;height:8px;border-radius:2px;background:var(--cyan)}
+.legende{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font:700 .8rem var(--fm)}
+.legende span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px;background:var(--c)}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:var(--magenta);color:#fff;font:800 .95rem var(--fd);text-transform:uppercase;text-decoration:none;margin:10px 8px 0 0}
+.btn.alt{background:transparent;border:2px solid var(--cyan);color:var(--cyan)}
+.scrollhinweis{font:700 .72rem var(--fm);letter-spacing:.2em;text-transform:uppercase;color:var(--soft);margin-top:3rem}
+#achsen{position:fixed;inset:0;z-index:2;pointer-events:none}
+.achse{position:absolute;transform:translate(-50%,-50%);font:700 .72rem var(--fm);color:var(--ink);background:rgba(13,15,32,.75);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;opacity:0}
+.punkte{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:4;display:flex;flex-direction:column;gap:10px}
+.punkte button{width:12px;height:12px;padding:0;border-radius:50%;border:2px solid var(--soft);background:transparent;cursor:pointer}
+.punkte button[aria-current="true"]{background:var(--magenta);border-color:var(--magenta)}
+.zaehler{position:fixed;left:16px;bottom:calc(4vh + 10px);z-index:4;font:700 .75rem var(--fm);color:var(--soft)}
+.fuss{position:relative;z-index:2;background:#05060e;padding:36px clamp(18px,7vw,110px) calc(36px + 4vh);font-size:.85rem;color:var(--soft)}
+@media (max-width:760px){
+ .szene-text,.szene-text.r{align-items:flex-end;justify-content:center;padding:45vh 16px 9vh}
+ .szene-text.m{align-items:center;padding:12vh 16px}
+ .box{max-width:100%;padding:20px}
+ .punkte{right:5px;gap:8px}
+ .zaehler{display:none}
+}
+@media (prefers-reduced-motion:reduce){.box{transition:none;opacity:1;transform:none}#szene{transition:none}}
+@media print{#szene,#achsen,.still,.vignette,.balken,.punkte,.zaehler{display:none}.box{opacity:1;transform:none}body{background:#fff;color:#000}p,li{color:#000}}
+</style>
+</head>
+<body>
+<div class="still" aria-hidden="true"></div>
+<canvas id="szene" role="img" aria-label="3D-Darstellung: Ein Kompetenzprofil als leuchtendes Netzdiagramm, das sich beim Scrollen verändert."></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div id="achsen" aria-hidden="true"></div>
+<div class="balken o" aria-hidden="true"></div><div class="balken u" aria-hidden="true"></div>
+<nav class="punkte" id="punkte" aria-label="Kapitel"></nav>
+<div class="zaehler" id="zaehler" aria-hidden="true"></div>
+
+<main>
+<section class="szene-text m" data-titel="Start"><div class="box">
+  <span class="kicker">Kompetenzanalyse Profil AC · Rheinland-Pfalz</span>
+  <h1>Zeig, was du <span>kannst</span></h1>
+  <p>Eine Reise durch Profil AC: vom ersten Infogespräch bis zu deinem Plan.</p>
+  <p class="scrollhinweis">Scroll, um zu starten ↓</p>
+</div></section>
+
+<section class="szene-text" data-titel="Vorbereitung"><div class="box">
+  <span class="kicker">01 · Vorbereitung</span>
+  <h2>Alles beginnt mit dem Überblick</h2>
+  <p>Deine Schule plant die Kompetenzanalyse. <b>Vorher erfährst du, was dich erwartet.</b></p>
+  <ul><li>Die Schule informiert dich und deine Eltern.</li><li>Ein Video und eine Einführung in die Merkmale helfen beim Start.</li></ul>
+</div></section>
+
+<section class="szene-text r" data-titel="Durchführung"><div class="box">
+  <span class="kicker">02 · Diagnostik</span>
+  <h2>Bauen, planen, knobeln</h2>
+  <p>Du zeigst deine Stärken auf drei Wegen. Jede Aufgabe dauert etwa 45 Minuten.</p>
+  <ul><li><b>Einzelaufgabe:</b> Du löst sie allein, Lehrkräfte schauen zu.</li><li><b>Gruppenaufgabe:</b> Ihr löst sie im Team, zum Beispiel eine Murmelbahn.</li><li><b>Am PC:</b> Tests, Fragebogen und Simulationsspiel (meist Oberstufe).</li></ul>
+  <div class="legende"><span style="--c:var(--magenta)">Einzeln</span><span style="--c:var(--cyan)">Im Team</span><span style="--c:var(--gold)">Am PC</span></div>
+</div></section>
+
+<section class="szene-text" data-titel="Dein Profil"><div class="box">
+  <span class="kicker">03 · Ergebnisse</span>
+  <h2>Dein Profil entsteht</h2>
+  <p>Das Kompetenzprofil stellt <b>deinen Blick</b> und den <b>Blick der Beobachter</b> nebeneinander. Es geht um Fähigkeiten, nicht um Schulstoff.</p>
+  <div class="legende"><span style="--c:var(--magenta)">Selbsteinschätzung</span><span style="--c:var(--cyan)">Beobachtung</span></div>
+  <p><small>Beispielwerte zur Veranschaulichung, keine echten Ergebnisse.</small></p>
+</div></section>
+
+<section class="szene-text r" data-titel="Gespräch"><div class="box">
+  <span class="kicker">04 · Reflexion</span>
+  <h2>Darüber reden wir</h2>
+  <p>Im Rückmeldegespräch schaut ihr gemeinsam auf dein Profil: <b>Was passt zu dir?</b></p>
+  <ul><li>Stärkenorientiert</li><li>Wertschätzend</li><li>Auf Augenhöhe</li></ul>
+  <p>Wenn beide Blicke verschieden sind, ist das kein Fehler. Frag nach, woran es liegen kann.</p>
+</div></section>
+
+<section class="szene-text" data-titel="Förderung"><div class="box">
+  <span class="kicker">05 · Förderung</span>
+  <h2>Und dann wirst du stärker</h2>
+  <p>Du planst deine nächsten Schritte selbst mit. Neu seit 2026/2027: <b>Fördermodule</b> allein, zu zweit oder in der Gruppe, passend zu deinen Ergebnissen.</p>
+  <ul><li><b>Diagnostik:</b> Wo liegen meine Stärken?</li><li><b>Reflexion:</b> Was sagt das über mich?</li><li><b>Förderung:</b> Was übe ich als Nächstes?</li></ul>
+</div></section>
+
+<section class="szene-text m" data-titel="Fragen"><div class="box">
+  <span class="kicker">Noch Fragen?</span>
+  <h2>Deine Schule hilft dir</h2>
+  <p>Erste Anlaufstelle ist deine Lehrkraft oder die Koordination für Berufliche Orientierung an deiner Schule.</p>
+  <p>Inhaltlich: sebo@pl.rlp.de · Technisch: kompetenzanalyse@mto.de</p>
+  <a class="btn" href="../info/">Zur ausführlichen Infoseite</a>
+  <a class="btn alt" href="#" id="nach-oben">Noch einmal ansehen</a>
+</div></section>
+</main>
+<footer class="fuss">Keine offizielle Seite des Landes. Die Werte in der 3D-Darstellung sind erfundene Beispiele.</footer>
+
+<script src="three.min.js"></script>
+<script>
+(function(){
+"use strict";
+var reduziert=matchMedia("(prefers-reduced-motion: reduce)").matches;
+var kapitel=[].slice.call(document.querySelectorAll(".szene-text"));
+var boxen=kapitel.map(function(s){return s.querySelector(".box")});
+var punkte=document.getElementById("punkte");
+kapitel.forEach(function(s,i){var b=document.createElement("button");b.type="button";b.setAttribute("aria-label","Kapitel "+(i+1)+": "+s.dataset.titel);
+  b.onclick=function(){s.scrollIntoView({behavior:reduziert?"auto":"smooth"})};punkte.appendChild(b)});
+document.getElementById("nach-oben").onclick=function(e){e.preventDefault();scrollTo({top:0,behavior:reduziert?"auto":"smooth"})};
+if("IntersectionObserver" in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)e.target.classList.add("in")})},{threshold:.2});boxen.forEach(function(b){io.observe(b)})}
+else boxen.forEach(function(b){b.classList.add("in")});
+
+/* Fortschritt: 0 = Kapitel 1 ... 6 = Kapitel 7 */
+function lage(){var y=scrollY+innerHeight/2,p=0;for(var i=0;i<kapitel.length;i++){var m=kapitel[i].offsetTop+kapitel[i].offsetHeight/2;
+  if(y>=m)p=i;else{if(i>0){var v=kapitel[i-1].offsetTop+kapitel[i-1].offsetHeight/2;p=i-1+Math.max(0,(y-v)/(m-v))}break}}return p}
+var letztes=-1;
+function anzeige(p){var i=Math.round(p);if(i===letztes)return;letztes=i;
+  [].forEach.call(punkte.children,function(b,k){b.setAttribute("aria-current",String(k===i))});
+  document.getElementById("zaehler").textContent=(i+1)+" / "+kapitel.length+" · "+kapitel[i].dataset.titel}
+anzeige(lage());addEventListener("scroll",function(){anzeige(lage())},{passive:true});
+
+var canvas=document.getElementById("szene"),renderer;
+try{ if(!window.THREE) throw 0; renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:true}) }catch(e){ canvas.remove(); return }
+var maxPR=Math.min(devicePixelRatio||1,1.75),pr=maxPR;
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
+var scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(30,1,.1,100);
+
+/* Licht: Umgebung aus hellen Flächen, Hauptlicht, farbige Kanten */
+var raum=new THREE.Scene();raum.background=new THREE.Color(0x14162b);
+function flaeche(c,x,y,z,w,h){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);raum.add(m)}
+flaeche(0xfff1dd,0,6,1,8,4);flaeche(0x2cc4f2,-7,1,0,2,7);flaeche(0xff3d9e,7,0,-2,2,7);flaeche(0xffffff,0,1,-8,10,.5);
+var pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(raum,.04).texture;pm.dispose();
+scene.add(new THREE.AmbientLight(0xffffff,.15));
+var haupt=new THREE.DirectionalLight(0xfff0e0,1.1);haupt.position.set(3,5,6);scene.add(haupt);
+var kante=new THREE.PointLight(0xff3d9e,2,20);kante.position.set(-4,-1,-3);scene.add(kante);
+var kante2=new THREE.PointLight(0x2cc4f2,2,20);kante2.position.set(4,2,-3);scene.add(kante2);
+
+/* Netzdiagramm mit sechs Fähigkeiten (Beispielwerte) */
+var NAMEN=["Teamfähigkeit","Kommunikation","Planung","Problemlösen","Durchhalten","Selbstständigkeit"];
+var SELBST=[.62,.55,.72,.5,.85,.6],BEOB=[.82,.66,.58,.7,.78,.52],R=2.2,N=NAMEN.length;
+function winkel(i){return Math.PI/2-i*2*Math.PI/N}
+var netz=new THREE.Group();scene.add(netz);
+var linMat=new THREE.LineBasicMaterial({color:0x6a70b8,transparent:true,opacity:.5});
+function linie(pts,mat){var l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat||linMat);netz.add(l);return l}
+[.25,.5,.75,1].forEach(function(f){var p=[];for(var i=0;i<=N;i++)p.push(new THREE.Vector3(Math.cos(winkel(i%N))*R*f,Math.sin(winkel(i%N))*R*f,0));linie(p)});
+for(var i=0;i<N;i++)linie([new THREE.Vector3(),new THREE.Vector3(Math.cos(winkel(i))*R,Math.sin(winkel(i))*R,0)]);
+function vieleck(werte,farbe,dicke,zusatz){
+  var s=new THREE.Shape();werte.forEach(function(v,i){var r=R*Math.min(1.08,v+(zusatz||0)),x=Math.cos(winkel(i))*r,y=Math.sin(winkel(i))*r;i?s.lineTo(x,y):s.moveTo(x,y)});s.closePath();
+  var g=new THREE.ExtrudeGeometry(s,{depth:dicke,bevelEnabled:true,bevelSize:.035,bevelThickness:.035,bevelSegments:3});
+  var mat=new THREE.MeshPhysicalMaterial({color:farbe,metalness:.1,roughness:.22,clearcoat:.6,clearcoatRoughness:.15,transparent:true,opacity:.72,emissive:farbe,emissiveIntensity:.45,envMapIntensity:.45,depthWrite:false});
+  var m=new THREE.Mesh(g,mat);netz.add(m);
+  var rand=[];werte.forEach(function(v,i){var r=R*Math.min(1.08,v+(zusatz||0));rand.push(new THREE.Vector3(Math.cos(winkel(i))*r,Math.sin(winkel(i))*r,dicke+.045))});rand.push(rand[0]);
+  var l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(rand),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.7}));m.add(l);m.userData.rand=l;return m}
+var selbst=vieleck(SELBST,0xff3d9e,.16),beob=vieleck(BEOB,0x2cc4f2,.16);
+var stufen=[vieleck(BEOB,0xffc857,.08,.07),vieleck(BEOB,0xffc857,.08,.14),vieleck(BEOB,0xffc857,.08,.21)];
+/* Ecken-Kugeln */
+var kugelGeo=new THREE.SphereGeometry(.09,20,16),kugeln=BEOB.map(function(v,i){var k=new THREE.Mesh(kugelGeo,new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x2cc4f2,emissiveIntensity:.8,roughness:.2}));netz.add(k);return k});
+
+/* Partikel: verstreut -> drei Ströme -> Ring ums Profil */
+var ANZ=innerWidth<760?900:1800,pos=new Float32Array(ANZ*3),col=new Float32Array(ANZ*3),A=[],B=[],C=[],phase=[];
+var farben=[new THREE.Color(0xff3d9e),new THREE.Color(0x2cc4f2),new THREE.Color(0xffc857)];
+var saat=7;function zufall(){saat=(saat*16807)%2147483647;return saat/2147483647}
+for(var j=0;j<ANZ;j++){var k=j%3,f=farben[k];col.set([f.r,f.g,f.b],j*3);
+  var u=zufall()*2-1,t=zufall()*6.283,rr=4+zufall()*6,q=Math.sqrt(1-u*u);A.push([rr*q*Math.cos(t),rr*u*.7,rr*q*Math.sin(t)-2]);
+  B.push([(k-1)*1.9+(zufall()-.5)*.35,zufall()*9-4.5,(zufall()-.5)*.6-.6]);
+  var w=zufall()*6.283,d=R*(1.18+Math.pow(zufall(),2)*.9);C.push([Math.cos(w)*d,Math.sin(w)*d,(zufall()-.5)*.9]);phase.push(zufall())}
+var pg=new THREE.BufferGeometry();pg.setAttribute("position",new THREE.BufferAttribute(pos,3));pg.setAttribute("color",new THREE.BufferAttribute(col,3));
+var tex=(function(){var c=document.createElement("canvas");c.width=c.height=64;var x=c.getContext("2d"),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,"#fff");gr.addColorStop(.35,"rgba(255,255,255,.7)");gr.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=gr;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+scene.add(new THREE.Points(pg,new THREE.PointsMaterial({size:.085,map:tex,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.85})));
+
+/* Schlüsselbilder je Kapitel: Kamera, Neigung, Drehung, Partikel(Streuung/Ströme/Ring), Formen */
+var K=[
+ {z:12, y:.0, rx:-.5, ry:.45, p:[.0,0,1], s:1,  b:1,  g:.0, spalt:.7, st:0, label:0, x:0, o:.28},
+ {z:14, y:.6, rx:-1.05,ry:-.3, p:[1,0,0],  s:.02,b:.02,g:0,  spalt:.2, st:0, label:0, x:1.7, o:1},
+ {z:13, y:.0, rx:-.35, ry:0,   p:[0,1,0],  s:.3, b:.3, g:0,  spalt:.2, st:0, label:0, x:-1.9, o:1},
+ {z:12.2, y:.0, rx:-.55, ry:.55, p:[0,0,1],  s:1,  b:1,  g:0,  spalt:1.1,st:0, label:1, x:1.8, o:1},
+ {z:12,  y:0, rx:0,    ry:0,   p:[0,0,1],  s:1,  b:1,  g:0,  spalt:.05,st:0, label:1, x:-1.8, o:1},
+ {z:12, y:.4, rx:-.9,  ry:-.55,p:[0,0,1],  s:1,  b:1,  g:1,  spalt:.25,st:1, label:0, x:1.8, o:1},
+ {z:15, y:0,  rx:-.4,  ry:.25, p:[0,0,1],  s:1,  b:1,  g:1,  spalt:.4, st:1, label:0, x:0, o:.25}
+];
+var labels=NAMEN.map(function(n){var e=document.createElement("span");e.className="achse";e.textContent=n;document.getElementById("achsen").appendChild(e);return e});
+function mix(a,b,t){return a+(b-a)*t}
+function glatt(t){return t*t*(3-2*t)}
+function groesse(){var w=innerWidth,h=innerHeight;renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+groesse();addEventListener("resize",groesse);
+var mx=0,my=0;addEventListener("pointermove",function(e){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+var zieh=0,ziehV=0,unten=null;
+addEventListener("pointerdown",function(e){if(!e.target.closest(".box,button,a"))unten=e.clientX},{passive:true});
+addEventListener("pointermove",function(e){if(unten!==null){ziehV=(e.clientX-unten)*.006;unten=e.clientX;zieh+=ziehV}},{passive:true});
+["pointerup","pointercancel"].forEach(function(n){addEventListener(n,function(){unten=null})});
+
+var p=lage(),alt=performance.now(),v=new THREE.Vector3(),mxg=0,myg=0,langsam=0,uhr=0;
+canvas.addEventListener("webglcontextlost",function(e){e.preventDefault();canvas.classList.remove("da");document.getElementById("achsen").hidden=true});
+function bild(jetzt){
+  requestAnimationFrame(bild);
+  var dt=Math.min(.05,(jetzt-alt)/1000);alt=jetzt;if(document.hidden)return;
+  if(dt>.04)langsam++;else langsam=Math.max(0,langsam-1);if(langsam>60&&pr>1){pr=1;groesse();langsam=0}
+  if(!reduziert)uhr+=dt;
+  var ziel=lage(),s=reduziert?1:1-Math.exp(-dt*4);p+=(ziel-p)*s;
+  var i=Math.min(K.length-2,Math.floor(p)),t=glatt(Math.max(0,Math.min(1,p-i))),a=K[i],b=K[i+1];
+  function g(n){return mix(a[n],b[n],t)}
+  var schmal=innerWidth<760;
+  if(unten===null){zieh+=ziehV;ziehV*=.92;zieh*=1-Math.min(1,dt*.8)}
+  mxg+=(mx-mxg)*s;myg+=(my-myg)*s;
+  camera.position.set(mxg*(reduziert?0:1.1),g("y")-myg*(reduziert?0:.7),g("z")*(schmal?1.55:1));camera.lookAt(0,0,0);
+  netz.position.set(schmal?0:g("x"),schmal?1.9:0,0);
+  netz.rotation.set(g("rx"),g("ry")+zieh+Math.sin(uhr*.35)*.06,0);
+  var spalt=g("spalt");
+  selbst.scale.setScalar(Math.max(.001,g("s")));selbst.position.z=-spalt/2-.1;
+  beob.scale.setScalar(Math.max(.001,g("b")));beob.position.z=spalt/2;
+  var op=g("o");[selbst,beob].forEach(function(m){m.material.opacity=.72*op;m.material.emissiveIntensity=.45*op;m.userData.rand.material.opacity=.7*op});kugeln.forEach(function(k){k.visible=op>.6});
+  var st=g("st");stufen.forEach(function(m,n){var w=Math.max(.001,Math.min(1,st*3-n));m.visible=st>.02;m.scale.setScalar(w);m.position.z=spalt/2+.25+n*.22*w;m.material.opacity=.36*w*op;m.material.emissiveIntensity=.3*op;m.userData.rand.material.opacity=.7*w*op});
+  kugeln.forEach(function(k,n){var r=R*BEOB[n]*g("b");k.position.set(Math.cos(winkel(n))*r,Math.sin(winkel(n))*r,spalt/2+.2);k.scale.setScalar(Math.max(.001,g("b"))*(1+Math.sin(uhr*2+n)*.12))});
+  var w0=mix(a.p[0],b.p[0],t),w1=mix(a.p[1],b.p[1],t),w2=mix(a.p[2],b.p[2],t),ox=netz.position.x,oy=netz.position.y,cs=Math.cos(uhr*.08),sn=Math.sin(uhr*.08);
+  for(var j=0;j<ANZ;j++){var P=A[j],Q=B[j],S=C[j];
+    var fall=((Q[1]+4.5-uhr*(.7+phase[j]))%9+9)%9-4.5;
+    var eng=1-Math.max(0,-fall)/4.5*.75;
+    pos[j*3]=w0*P[0]+w1*(Q[0]*eng+ox)+w2*(S[0]*cs-S[1]*sn+ox);
+    pos[j*3+1]=w0*(P[1]+Math.sin(uhr*.5+phase[j]*9)*.2)+w1*(fall+oy*.4)+w2*(S[0]*sn+S[1]*cs+oy);
+    pos[j*3+2]=w0*P[2]+w1*Q[2]+w2*S[2]*1.4}
+  pg.attributes.position.needsUpdate=true;
+  renderer.render(scene,camera);
+  var la=g("label");netz.updateMatrixWorld();
+  labels.forEach(function(e,n){if(la<.02){e.style.opacity=0;return}
+    v.set(Math.cos(winkel(n))*R*1.17,Math.sin(winkel(n))*R*1.17,0).applyMatrix4(netz.matrixWorld).project(camera);
+    var hw=e.offsetWidth/2+6,x=Math.max(hw,Math.min(innerWidth-hw,(v.x+1)/2*innerWidth));
+    e.style.left=x+"px";e.style.top=(1-v.y)/2*innerHeight+"px";e.style.opacity=la});
+}
+requestAnimationFrame(function(t){alt=t;bild(t);canvas.classList.add("da")});
+})();
+</script>
+</body>
+</html>
